@@ -170,6 +170,29 @@ describe("Parser - inline cards (Q :: A)", () => {
   });
 });
 
+describe("Parser - images", () => {
+  test.each([
+    ["wiki", "![[photo.png]]"],
+    ["markdown", "![](photo.png)"],
+  ])("parses markdown after a %s image at the start of the answer", (_kind, image) => {
+    const cards = generate(`Question\n#card\n${image}\nAfter **bold**\n- item\n`);
+
+    expect(cards).toHaveLength(1);
+    const back = cards[0].fields["Back"];
+    expect(back).toMatch(/<img src="photo\.png"/);
+    expect(back).toContain("<strong>bold</strong>");
+    expect(back).toContain("<li>item</li>");
+    expect(back).not.toContain("**");
+  });
+
+  test("keeps spaces in wiki image file names", () => {
+    const cards = generate("Look ![[my photo.png]] :: answer\n");
+
+    expect(cards[0].fields["Front"]).toMatch(/<img src="my%20photo\.png"/);
+    expect(cards[0].mediaNames).toContain("my photo.png");
+  });
+});
+
 describe("Parser - spaced repetition cards", () => {
   test("parses single-line spaced card", () => {
     const prompt = "What is Anki?";
