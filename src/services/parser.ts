@@ -597,13 +597,20 @@ export class Parser {
   }
 
   /**
-   * Converts wiki ![[image]] and markdown ![](image) links into <img> tags.
+   * Converts wiki ![[image]] and markdown ![](image) links into
+   * markdown ![](<image>) images, so that marked renders them inline.
+   * A raw <img> tag at the start of a line would open a CommonMark HTML block
+   * and the following text would not be parsed. Angle brackets keep spaces
+   * inside the destination.
    */
   private substituteImageLinks(str: string): string {
-    str = str.replace(this.regex.wikiImageLinks, m => m.toLowerCase());
-    str = str.replace(this.regex.wikiImageLinks, "<img src='$1'>");
-    str = str.replace(this.regex.markdownImageLinks, m => m.toLowerCase());
-    str = str.replace(this.regex.markdownImageLinks, "<img src='$1'>");
+    const toMarkdownImage = (_match: string, filename: string) => {
+      const name = filename.replace(/^</, "").toLowerCase();
+      return `![](<${name}>)`;
+    };
+
+    str = str.replace(this.regex.wikiImageLinks, toMarkdownImage);
+    str = str.replace(this.regex.markdownImageLinks, toMarkdownImage);
 
     return str;
   }
