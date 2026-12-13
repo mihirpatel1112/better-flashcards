@@ -185,10 +185,17 @@ describe("Parser - images", () => {
     expect(back).not.toContain("**");
   });
 
-  test("keeps spaces in wiki image file names", () => {
-    const cards = generate("Look ![[my photo.png]] :: answer\n");
+  test.each([
+    ["wiki", "![[my photo.png]]"],
+    ["markdown", "![](my photo.png)"],
+  ])("keeps spaces in a %s image file name", (_kind, image) => {
+    const cards = generate(`Question\n#card\n${image}\nAfter **bold**\n`);
 
-    expect(cards[0].fields["Front"]).toMatch(/<img src="my%20photo\.png"/);
+    expect(cards).toHaveLength(1);
+    const back = cards[0].fields["Back"];
+    expect(back).toMatch(/<img src="my%20photo\.png"/);
+    expect(back).toContain("<strong>bold</strong>");
+    expect(back).not.toContain("**");
     expect(cards[0].mediaNames).toContain("my photo.png");
   });
 });
