@@ -149,6 +149,19 @@ describe("CardsService - filterByUpdate", () => {
     expect(toUpdate).toEqual([]);
   });
 
+  test("ignores HTML rewritten by Anki's editor", () => {
+    const { cardsService } = setupService();
+    const card = generateInlineCard("Q :: A\n");
+    card.inserted = true;
+    card.id = noteIdInAnki;
+    card.fields["Back"] = "<a href=\"x?a&b\">N</a><br />\n<img src='i.png'>";
+    const note = mirrorCardAsAnkiNote(noteIdInAnki, card);
+    note.fields.Back.value =
+      '<a href="x?a&amp;b">N</a><br>\n<img src="i.png">';
+    const [, toUpdate] = cardsService.filterByUpdate([note], [card]);
+    expect(toUpdate).toEqual([]);
+  });
+
   test("changed card is scheduled for update with old tags", async () => {
     const { cardsService } = setupService();
     const card = generateInlineCard(inlineCardContent);

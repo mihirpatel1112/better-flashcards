@@ -87,13 +87,9 @@ export abstract class Card {
     for (const field of fields) {
       const fieldName = field[0];
 
-      const ankiValue = this.normalizeFieldForComparison(
-        fieldName,
-        field[1].value
-      );
+      const ankiValue = this.normalizeFieldForComparison(field[1].value);
 
       const generatedValue = this.normalizeFieldForComparison(
-        fieldName,
         this.fields[fieldName]
       );
 
@@ -112,14 +108,11 @@ export abstract class Card {
     return this.containsCode ? codeDeckExtension : "";
   }
 
-  private normalizeFieldForComparison(
-    fieldName: string,
-    value: string
-  ): string {
-    if (fieldName === "Source") {
-      return value.replace(/&amp;/g, "&");
-    }
-
-    return value;
+  // Opening a note in Anki's editor rewrites its HTML in these ways
+  private normalizeFieldForComparison(value: string): string {
+    return value
+      .replace(/&amp;/g, "&")
+      .replace(/<br \/>/g, "<br>")
+      .replace(/<img src='([^']*)'>/g, '<img src="$1">');
   }
 }
