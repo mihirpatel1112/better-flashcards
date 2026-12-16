@@ -315,6 +315,22 @@ describe("CardsService - execute", () => {
     expect(result).toEqual([nothingToDoMessage]);
   });
 
+  test("moves cards when only the deck changed", async () => {
+    const content = `What is 2+2? :: 4\n^${noteIdInAnki}\n`;
+    const { cardsService, app } = setupService({ [notePath]: content });
+    mockAnkiFlowResponses({
+      notesInfo: [mirrorCardAsAnkiNote(noteIdInAnki, generateInlineCard(content))],
+      cardsInfo: [{ deckName: "Other" }],
+    });
+
+    await cardsService.execute(noteFileForService(app), true);
+
+    const changeDeck = AnkiConnectMock.requests.find(
+      (r) => r.action === "changeDeck"
+    );
+    expect(changeDeck?.params).toEqual({ cards: [7], deck: "Default" });
+  });
+
   test("keeps a clean old-plugin card when Inline ID is on", async () => {
     const ankiNoteId = 1792015386098;
     const legacyNote = [
@@ -479,6 +495,43 @@ describe("CardsService - execute", () => {
     expect(result).toContain(deleteSuccessMessage);
     const written = await app.vault.read(noteFile(app));
     expect(written).not.toContain(`^${orphanId}`);
+  });
+
+  test("keeps the other text when deleting several cards and adding one", async () => {
+    const [firstId, secondId, keptId] = [
+      1234567890121, 1234567890122, 1234567890123,
+    ];
+    const content =
+      "---\ncards-deck: Default\n---\nNew :: Card\n\ntext\n\n" +
+      `^${firstId}\nmore\n\n^${secondId}\nQ :: A\n^${keptId}\n`;
+    const { cardsService, app } = setupService({ [notePath]: content });
+    mockAnkiFlowResponses({
+      notesInfo: [
+        mirrorCardAsAnkiNote(keptId, generateInlineCard("Q :: A\n")),
+      ],
+    });
+
+    await cardsService.execute(noteFileForService(app), true);
+
+    expect(await app.vault.read(noteFile(app))).toBe(
+      `---\ncards-deck: Default\n---\nNew :: Card\n${expectedBlockId}\n\n` +
+        `text\n\nmore\n\nQ :: A\n^${keptId}\n`
+    );
+  });
+
+  test("replaces the block id of cards missing in Anki in place", async () => {
+    const content = (first: number, second: number) =>
+      "---\ncards-deck: Default\n---\n" +
+      `Q1 :: A1\n^${first}\n\nQ2 :: A2\n^${second}\n\ntext\n`;
+    const newIds = [2234567890121, 2234567890122] as const;
+    const { cardsService, app } = setupService({
+      [notePath]: content(1234567890121, 1234567890122),
+    });
+    mockAnkiFlowResponses({ notesInfo: [{}, {}], addNotes: newIds });
+
+    await cardsService.execute(noteFileForService(app), true);
+
+    expect(await app.vault.read(noteFile(app))).toBe(content(...newIds));
   });
 
   test("shows a notice when a card cannot be added", async () => {

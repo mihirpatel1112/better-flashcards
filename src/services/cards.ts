@@ -136,30 +136,36 @@ export class CardsService {
         }
       }
 
+      const deckNeedToBeChanged = await this.deckNeedToBeChanged(
+        cardIds,
+        deckName
+      );
       const hasWork =
         cardsToCreate.length ||
         cardsToUpdate.length ||
         cardsToDelete.length ||
+        deckNeedToBeChanged ||
         this.notifications.length;
       if (!hasWork) {
         return ["Nothing to do. Everything is up to date"];
       }
-      if (!cardsToCreate.length && !cardsToUpdate.length && !cardsToDelete.length) {
+      if (
+        !cardsToCreate.length &&
+        !cardsToUpdate.length &&
+        !cardsToDelete.length &&
+        !deckNeedToBeChanged
+      ) {
         return this.notifications;
       }
 
       await this.anki.createDeck(deckName);
 
       await this.insertMedias(cards, sourcePath);
-      await this.deleteCardsOnAnki(cardsToDelete, ankiBlocks);
+      await this.deleteCardsOnAnki(cardsToDelete, ankiBlocks, cardsToCreate);
       await this.updateCardsOnAnki(cardsToUpdate);
       await this.insertCardsOnAnki(cardsToCreate, frontmatter, deckName);
 
       // Update decks if needed
-      const deckNeedToBeChanged = await this.deckNeedToBeChanged(
-        cardIds,
-        deckName
-      );
       if (deckNeedToBeChanged) {
         try {
           await this.anki.changeDeck(cardIds, deckName);
@@ -278,19 +284,12 @@ export class CardsService {
   }
 
   private writeAnkiBlocks(cardsToCreate: Card[]) {
-    // Strip stale block IDs for cards being re-created
     for (const card of cardsToCreate) {
-      if (card.oldId) {
-        const oldIdPattern = new RegExp(`\\n?\\^${card.oldId}\\s*`, "g");
-        const before = this.file.length;
-        this.file = this.file.replace(oldIdPattern, "");
-        this.totalOffset -= (before - this.file.length);
+      if (card.id !== null && card.oldId) {
+        // The card is being re-created, its stale block ID is replaced in place
+        this.file = this.file.replace(`^${card.oldId}`, `^${card.id}`);
         this.updateFile = true;
-      }
-    }
-
-    for (const card of cardsToCreate) {
-      if (card.id !== null && !card.inserted) {
+      } else if (card.id !== null && !card.inserted) {
         let id = card.getIdFormat();
         if (card instanceof Inlinecard) {
           if (this.settings.inlineID) {
@@ -330,7 +329,8 @@ export class CardsService {
 
   public async deleteCardsOnAnki(
     cards: number[],
-    ankiBlocks: RegExpMatchArray[]
+    ankiBlocks: RegExpMatchArray[],
+    cardsToCreate: Card[]
   ): Promise<number> {
     if (cards.length) {
       const blockIds = new Set(ankiBlocks.map((block) => Number(block[1])));
@@ -347,7 +347,8 @@ export class CardsService {
       }
 
       let deletedCards = 0;
-      for (const block of ankiBlocks) {
+      // Go backwards so that the indexes of the remaining blocks stay valid
+      for (const block of [...ankiBlocks].reverse()) {
         const id = Number(block[1]);
 
         if (cards.includes(id)) {
@@ -362,7 +363,11 @@ export class CardsService {
                 block["index"] + block[0].length,
                 this.file.length
               );
-            this.totalOffset -= block[0].length;
+            for (const card of cardsToCreate) {
+              if (card.endOffset > block["index"]) {
+                card.endOffset -= block[0].length;
+              }
+            }
             this.notifications.push(
               `Deleted successfully ${deletedCards}/${cards.length} cards.`
             );
