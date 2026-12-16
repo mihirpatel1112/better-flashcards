@@ -136,15 +136,25 @@ export class CardsService {
         }
       }
 
+      const deckNeedToBeChanged = await this.deckNeedToBeChanged(
+        cardIds,
+        deckName
+      );
       const hasWork =
         cardsToCreate.length ||
         cardsToUpdate.length ||
         cardsToDelete.length ||
+        deckNeedToBeChanged ||
         this.notifications.length;
       if (!hasWork) {
         return ["Nothing to do. Everything is up to date"];
       }
-      if (!cardsToCreate.length && !cardsToUpdate.length && !cardsToDelete.length) {
+      if (
+        !cardsToCreate.length &&
+        !cardsToUpdate.length &&
+        !cardsToDelete.length &&
+        !deckNeedToBeChanged
+      ) {
         return this.notifications;
       }
 
@@ -156,10 +166,6 @@ export class CardsService {
       await this.insertCardsOnAnki(cardsToCreate, frontmatter, deckName);
 
       // Update decks if needed
-      const deckNeedToBeChanged = await this.deckNeedToBeChanged(
-        cardIds,
-        deckName
-      );
       if (deckNeedToBeChanged) {
         try {
           await this.anki.changeDeck(cardIds, deckName);

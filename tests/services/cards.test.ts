@@ -315,6 +315,22 @@ describe("CardsService - execute", () => {
     expect(result).toEqual([nothingToDoMessage]);
   });
 
+  test("moves cards when only the deck changed", async () => {
+    const content = `What is 2+2? :: 4\n^${noteIdInAnki}\n`;
+    const { cardsService, app } = setupService({ [notePath]: content });
+    mockAnkiFlowResponses({
+      notesInfo: [mirrorCardAsAnkiNote(noteIdInAnki, generateInlineCard(content))],
+      cardsInfo: [{ deckName: "Other" }],
+    });
+
+    await cardsService.execute(noteFileForService(app), true);
+
+    const changeDeck = AnkiConnectMock.requests.find(
+      (r) => r.action === "changeDeck"
+    );
+    expect(changeDeck?.params).toEqual({ cards: [7], deck: "Default" });
+  });
+
   test("keeps a clean old-plugin card when Inline ID is on", async () => {
     const ankiNoteId = 1792015386098;
     const legacyNote = [
