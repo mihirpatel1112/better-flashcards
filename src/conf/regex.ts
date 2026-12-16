@@ -66,6 +66,10 @@ export class Regex {
       "(?:[/-]reverse)?)((?: *#[\\p{Number}\\p{Letter}\\-\\/_]+)*) *?\\n+((?:[^\\n]\\n?)*?(?=\\^\\d{13}|$))(?:\\^(\\d{13}))?";
     this.flashscardsWithTag = new RegExp(str, flags);
 
+    // Tags ending an inline or cloze card. As in Obsidian, a tag cannot be only numbers
+    const tagChars = "[\\p{Number}\\p{Letter}\\-\\/_]";
+    const tags = "(?: *#(?!\\p{Number}+(?!" + tagChars + "))" + tagChars + "+)+";
+
     // https://regex101.com/r/8wmOo8/1
     const sepLongest = settings.inlineSeparator.length >= settings.inlineSeparatorReverse.length ? settings.inlineSeparator : settings.inlineSeparatorReverse;
     const sepShortest = settings.inlineSeparator.length < settings.inlineSeparatorReverse.length ? settings.inlineSeparator : settings.inlineSeparatorReverse;
@@ -73,10 +77,10 @@ export class Regex {
     // sepShortest is the shortest
     if (settings.inlineID) {
       str =
-        "( {0,3}[#]{0,6})?(?:(?:[\\t ]*)(?:\\d.|[-+]|\\*(?= )|#{1,6}))?(.+?) ?(" + sepLongest + "|" + sepShortest + ") ?(.+?)((?: *#[\\p{Number}\\p{Letter}\\-\\/_]+)+)?(?:\\s+\\^(\\d{13})|$)";
+        "( {0,3}[#]{0,6})?(?:(?:[\\t ]*)(?:\\d.|[-+]|\\*(?= )|#{1,6}))?(.+?) ?(" + sepLongest + "|" + sepShortest + ") ?(.+?)(" + tags + ")?(?:\\s+\\^(\\d{13})|[\\t ]*$)";
     } else {
       str =
-        "( {0,3}[#]{0,6})?(?:(?:[\\t ]*)(?:\\d.|[-+]|\\*(?= )|#{1,6}))?(.+?) ?(" + sepLongest + "|" + sepShortest + ") ?(.+?)((?: *#[\\p{Number}\\p{Letter}\\-\\/_]+)+|$)(?:\\n\\^(\\d{13}))?";
+        "( {0,3}[#]{0,6})?(?:(?:[\\t ]*)(?:\\d.|[-+]|\\*(?= )|#{1,6}))?(.+?) ?(" + sepLongest + "|" + sepShortest + ") ?(.+?)(" + tags + ")?[\\t ]*$(?:\\n\\^(\\d{13}))?";
     }
     this.cardsInlineStyle = new RegExp(str, flags);
 
@@ -89,7 +93,7 @@ export class Regex {
 
     // https://regex101.com/r/cgtnLf/1
 
-    str = "( {0,3}[#]{0,6})?(?:(?:[\\t ]*)(?:\\d.|[-+]|\\*(?= )|#{1,6}))?(.*?(==.+?==|\\{.+?\\}).*?)((?: *#[\\w\\-\\/_]+)+|$)(?:\n\\^(\\d{13}))?"
+    str = "( {0,3}[#]{0,6})?(?:(?:[\\t ]*)(?:\\d.|[-+]|\\*(?= )|#{1,6}))?(.*?(==.+?==|\\{.+?\\}).*?)(" + tags + ")?[\\t ]*$(?:\\n\\^(\\d{13}))?"
     this.cardsClozeWholeLine = new RegExp(str, flags);
     
     this.singleClozeCurly = /((?:{)(?:(\d):?)?(.+?)(?:}))/g;
