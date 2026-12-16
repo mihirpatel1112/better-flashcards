@@ -397,6 +397,14 @@ describe("Parser - filtering and ordering", () => {
 
     expect(cards[0].tags).toContain(defaultTag);
   });
+
+  test("splits default tags and drops case-insensitive duplicates", () => {
+    const cards = generate("Q :: A #tang2024 #Obsidian\n", {
+      defaultAnkiTag: "obsidian weiser_obsidian",
+    });
+
+    expect(cards[0].tags).toEqual(["tang2024", "Obsidian", "weiser_obsidian"]);
+  });
 });
 
 describe("Parser - public helper methods", () => {
