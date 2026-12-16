@@ -130,6 +130,38 @@ describe("CardsService - filterByUpdate", () => {
     expect(toUpdate).toEqual([]);
   });
 
+  test("ignores tag case and escaped ampersands in the source link", () => {
+    const { cardsService } = setupService();
+    const card = generateInlineCard("Q :: A #Tang\n");
+    card.inserted = true;
+    card.id = noteIdInAnki;
+    card.fields["Source"] = "<a href=\"obsidian://open?vault=V&file=N.md\">N</a>";
+    const note = mirrorCardAsAnkiNote(noteIdInAnki, card);
+    note.tags = ["tang"];
+    const fields = {
+      ...note.fields,
+      Source: { value: card.fields["Source"].replace("&", "&amp;") },
+    };
+    const [, toUpdate] = cardsService.filterByUpdate(
+      [{ ...note, fields }],
+      [card]
+    );
+    expect(toUpdate).toEqual([]);
+  });
+
+  test("ignores HTML rewritten by Anki's editor", () => {
+    const { cardsService } = setupService();
+    const card = generateInlineCard("Q :: A\n");
+    card.inserted = true;
+    card.id = noteIdInAnki;
+    card.fields["Back"] = "<a href=\"x?a&b\">N</a><br />\n<img src='i.png'>";
+    const note = mirrorCardAsAnkiNote(noteIdInAnki, card);
+    note.fields.Back.value =
+      '<a href="x?a&amp;b">N</a><br>\n<img src="i.png">';
+    const [, toUpdate] = cardsService.filterByUpdate([note], [card]);
+    expect(toUpdate).toEqual([]);
+  });
+
   test("changed card is scheduled for update with old tags", async () => {
     const { cardsService } = setupService();
     const card = generateInlineCard(inlineCardContent);
@@ -283,6 +315,26 @@ describe("CardsService - execute", () => {
     const result = await cardsService.execute(noteFileForService(app), false);
 
     expect(result).toEqual([ankiDownMessage]);
+  });
+
+  test("reports cards that Anki refused to update", async () => {
+    const content = `What is 2+2? :: 5\n^${noteIdInAnki}\n`;
+    const outdated = generateInlineCard(cardContent);
+    const { cardsService, app } = setupService({ [notePath]: content });
+    AnkiConnectMock.setResponder(({ action, params }) => {
+      if (action === "notesInfo") {
+        return { result: [mirrorCardAsAnkiNote(noteIdInAnki, outdated)], error: null };
+      }
+      const isUpdate = JSON.stringify(params).includes("updateNote");
+      return { result: isUpdate ? [{ result: null, error: "refused" }] : [], error: null };
+    });
+
+    const result = await cardsService.execute(noteFileForService(app), true);
+
+    expect(result).toEqual([
+      "Updated successfully 0/1 cards.",
+      "Error: Could not update 1 cards on Anki (refused)",
+    ]);
   });
 
   test("uses the deck from frontmatter", async () => {

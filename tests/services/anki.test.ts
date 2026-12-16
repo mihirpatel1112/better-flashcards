@@ -373,38 +373,18 @@ describe("Anki - addCards", () => {
 });
 
 describe("Anki - updateCards", () => {
-  test("updates fields, merges tags and moves the deck", async () => {
-    AnkiConnectMock.respondWith([null, null, null, null]);
+  test("updates fields and tags by note id", async () => {
+    AnkiConnectMock.respondWith([null]);
     const card = createCard();
-    const tagsInAnki = ["a", "b"];
-    const tagsInObsidian = ["b", "c"];
-    const addedTag = "c";
-    const removedTag = "a";
-    card.oldTags = tagsInAnki;
-    card.tags = tagsInObsidian;
+    card.tags = ["b", "c"];
 
     await new Anki().updateCards([card]);
 
     const actions = multiSubActions();
-    expect(actions.map((a) => a.action)).toEqual([
-      "updateNoteFields",
-      "addTags",
-      "removeTags",
-      "changeDeck",
-    ]);
-    const note = actions[0].params["note"] as Record<string, unknown>;
-    expect(note["id"]).toBe(card.id);
-    expect(actions[1].params).toMatchObject({
-      notes: [card.id],
-      tags: addedTag,
-    });
-    expect(actions[2].params).toMatchObject({
-      notes: [card.id],
-      tags: removedTag,
-    });
-    expect(actions[3].params).toMatchObject({
-      cards: [card.id],
-      deck: card.deckName,
+    expect(actions.map((a) => a.action)).toEqual(["updateNote"]);
+    expect(actions[0].params["note"]).toMatchObject({
+      id: card.id,
+      tags: card.tags,
     });
   });
 });

@@ -86,15 +86,33 @@ export abstract class Card {
 
     for (const field of fields) {
       const fieldName = field[0];
-      if (field[1].value !== this.fields[fieldName]) {
+
+      const ankiValue = this.normalizeFieldForComparison(field[1].value);
+
+      const generatedValue = this.normalizeFieldForComparison(
+        this.fields[fieldName]
+      );
+
+      if (ankiValue !== generatedValue) {
         return false;
       }
     }
 
-    return arraysEqual(card.tags, this.tags);
+    const ankiTags = card.tags.map((tag: string) => tag.toLowerCase());
+    const generatedTags = this.tags.map((tag: string) => tag.toLowerCase());
+
+    return arraysEqual(ankiTags, generatedTags);
   }
 
   getCodeDeckNameExtension() {
     return this.containsCode ? codeDeckExtension : "";
+  }
+
+  // Opening a note in Anki's editor rewrites its HTML in these ways
+  private normalizeFieldForComparison(value: string): string {
+    return value
+      .replace(/&amp;/g, "&")
+      .replace(/<br \/>/g, "<br>")
+      .replace(/<img src='([^']*)'>/g, '<img src="$1">');
   }
 }
