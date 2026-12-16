@@ -86,15 +86,40 @@ export abstract class Card {
 
     for (const field of fields) {
       const fieldName = field[0];
-      if (field[1].value !== this.fields[fieldName]) {
+
+      const ankiValue = this.normalizeFieldForComparison(
+        fieldName,
+        field[1].value
+      );
+
+      const generatedValue = this.normalizeFieldForComparison(
+        fieldName,
+        this.fields[fieldName]
+      );
+
+      if (ankiValue !== generatedValue) {
         return false;
       }
     }
 
-    return arraysEqual(card.tags, this.tags);
+    const ankiTags = card.tags.map((tag: string) => tag.toLowerCase());
+    const generatedTags = this.tags.map((tag: string) => tag.toLowerCase());
+
+    return arraysEqual(ankiTags, generatedTags);
   }
 
   getCodeDeckNameExtension() {
     return this.containsCode ? codeDeckExtension : "";
+  }
+
+  private normalizeFieldForComparison(
+    fieldName: string,
+    value: string
+  ): string {
+    if (fieldName === "Source") {
+      return value.replace(/&amp;/g, "&");
+    }
+
+    return value;
   }
 }

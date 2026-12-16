@@ -169,36 +169,16 @@ export class Anki {
    * @param deckName the new deck name.
    */
   public async updateCards(cards: Card[]): Promise<unknown> {
-    let updateActions: AnkiActionRequest[] = [];
-
-    // Unfortunately https://github.com/FooSoft/anki-connect/issues/183
-    // This means that the delta from the current tags on Anki and the generated one should be added/removed
-    // That's what the current approach does, but in the future if the API it is made more consistent
-    //  then mergeTags(...) is not needed anymore
-    const ids: number[] = [];
+    const updateActions: AnkiActionRequest[] = [];
 
     for (const card of cards) {
       updateActions.push({
-        action: "updateNoteFields",
+        action: "updateNote",
         params: {
           note: card.getCard(true),
         },
       });
-
-      updateActions = updateActions.concat(
-        this.mergeTags(card.oldTags, card.tags, card.id)
-      );
-      ids.push(card.id);
     }
-
-    // Update deck
-    updateActions.push({
-      action: "changeDeck",
-      params: {
-        cards: ids,
-        deck: cards[0].deckName,
-      },
-    });
 
     return this.invoke<unknown>("multi", 6, { actions: updateActions });
   }
@@ -236,39 +216,6 @@ export class Anki {
 
   public async ping(): Promise<boolean> {
     return (await this.invoke<number>("version", 6)) === 6;
-  }
-
-  private mergeTags(oldTags: string[], newTags: string[], cardId: number) {
-    const actions = [];
-
-    // Find tags to Add
-    for (const tag of newTags) {
-      const index = oldTags.indexOf(tag);
-      if (index > -1) {
-        oldTags.splice(index, 1);
-      } else {
-        actions.push({
-          action: "addTags",
-          params: {
-            notes: [cardId],
-            tags: tag,
-          },
-        });
-      }
-    }
-
-    // All Tags to delete
-    for (const tag of oldTags) {
-      actions.push({
-        action: "removeTags",
-        params: {
-          notes: [cardId],
-          tags: tag,
-        },
-      });
-    }
-
-    return actions;
   }
 
   private invoke<T>(

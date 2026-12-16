@@ -130,6 +130,25 @@ describe("CardsService - filterByUpdate", () => {
     expect(toUpdate).toEqual([]);
   });
 
+  test("ignores tag case and escaped ampersands in the source link", () => {
+    const { cardsService } = setupService();
+    const card = generateInlineCard("Q :: A #Tang\n");
+    card.inserted = true;
+    card.id = noteIdInAnki;
+    card.fields["Source"] = "<a href=\"obsidian://open?vault=V&file=N.md\">N</a>";
+    const note = mirrorCardAsAnkiNote(noteIdInAnki, card);
+    note.tags = ["tang"];
+    const fields = {
+      ...note.fields,
+      Source: { value: card.fields["Source"].replace("&", "&amp;") },
+    };
+    const [, toUpdate] = cardsService.filterByUpdate(
+      [{ ...note, fields }],
+      [card]
+    );
+    expect(toUpdate).toEqual([]);
+  });
+
   test("changed card is scheduled for update with old tags", async () => {
     const { cardsService } = setupService();
     const card = generateInlineCard(inlineCardContent);
