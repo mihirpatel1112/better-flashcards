@@ -304,6 +304,26 @@ describe("CardsService - execute", () => {
     expect(result).toEqual([ankiDownMessage]);
   });
 
+  test("reports cards that Anki refused to update", async () => {
+    const content = `What is 2+2? :: 5\n^${noteIdInAnki}\n`;
+    const outdated = generateInlineCard(cardContent);
+    const { cardsService, app } = setupService({ [notePath]: content });
+    AnkiConnectMock.setResponder(({ action, params }) => {
+      if (action === "notesInfo") {
+        return { result: [mirrorCardAsAnkiNote(noteIdInAnki, outdated)], error: null };
+      }
+      const isUpdate = JSON.stringify(params).includes("updateNote");
+      return { result: isUpdate ? [{ result: null, error: "refused" }] : [], error: null };
+    });
+
+    const result = await cardsService.execute(noteFileForService(app), true);
+
+    expect(result).toEqual([
+      "Updated successfully 0/1 cards.",
+      "Error: Could not update 1 cards on Anki (refused)",
+    ]);
+  });
+
   test("uses the deck from frontmatter", async () => {
     const frontmatterContent =
       `---\ncards-deck: ${frontmatterDeckName}\n---\n${cardContent}`;

@@ -23,6 +23,9 @@ type AnkiConnectResponse<T> = {
   error: string | string[] | null;
 };
 
+/** Result of an action inside "multi": failures are reported here, not thrown. */
+export type AnkiActionResult = { error?: string } | null;
+
 export class Anki {
   public async createModels(
     sourceSupport: boolean,
@@ -168,7 +171,7 @@ export class Anki {
    * @param cards the new cards.
    * @param deckName the new deck name.
    */
-  public async updateCards(cards: Card[]): Promise<unknown> {
+  public async updateCards(cards: Card[]): Promise<AnkiActionResult[]> {
     const updateActions: AnkiActionRequest[] = [];
 
     for (const card of cards) {
@@ -180,7 +183,7 @@ export class Anki {
       });
     }
 
-    return this.invoke<unknown>("multi", 6, { actions: updateActions });
+    return this.invoke<AnkiActionResult[]>("multi", 6, { actions: updateActions });
   }
 
   public async changeDeck(ids: number[], deckName: string) {
