@@ -76,30 +76,38 @@ function mirrorCardAsAnkiNote(noteId: number, card: Card) {
 }
 
 describe("CardsService - parseGlobalTags", () => {
-  const tagsFileContent = "tags: #alpha #beta\nQ :: A\n";
-  const expectedSimpleTags = ["alpha", "beta"];
-  const mixedTagsFileContent =
-    "tags: #parent/child #[[My Note]] #two words\n";
-  const expectedMixedTags = ["parent::child", "My-Note", "two", "words"];
+  const frontmatter = {
+    tags: ["Knowledge", "parent/child", "[[My Note]]", 2024],
+    "anki-tags": "tang2024, weiser",
+  };
 
-  test("parses a tags line", async () => {
+  test("parses a list", () => {
     const { cardsService } = setupService();
-    expect(cardsService.parseGlobalTags(tagsFileContent)).toEqual(
-      expectedSimpleTags
-    );
+    expect(cardsService.parseGlobalTags(frontmatter)).toEqual([
+      "Knowledge",
+      "parent::child",
+      "My-Note",
+      "2024",
+    ]);
   });
 
-  test("converts hierarchy, links and spaces", async () => {
-    const { cardsService } = setupService();
-    expect(cardsService.parseGlobalTags(mixedTagsFileContent)).toEqual(
-      expectedMixedTags
+  test("parses a scalar from the configured property", () => {
+    const { cardsService } = setupService(
+      {},
+      { ankiTagsProperty: "anki-tags" }
     );
+    expect(cardsService.parseGlobalTags(frontmatter)).toEqual([
+      "tang2024",
+      "weiser",
+    ]);
   });
 
-  test("returns empty tags without a tags line", async () => {
-    const { cardsService } = setupService();
-    const cardOnlyContent = "Q :: A\n";
-    expect(cardsService.parseGlobalTags(cardOnlyContent)).toEqual([]);
+  test("returns no tags when the property is empty or missing", () => {
+    const disabled = setupService({}, { ankiTagsProperty: "" }).cardsService;
+    expect(disabled.parseGlobalTags(frontmatter)).toEqual([]);
+    const missing = setupService({}, { ankiTagsProperty: "x" }).cardsService;
+    expect(missing.parseGlobalTags(frontmatter)).toEqual([]);
+    expect(missing.parseGlobalTags(undefined)).toEqual([]);
   });
 });
 

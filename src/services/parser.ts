@@ -44,7 +44,7 @@ export class Parser {
    * Parses a note and generates all the flashcards found in it.
    * Runs every card generator (multiline with tag, inline, spaced, cloze),
    * discards cards fully inside code/math blocks, sorts by end offset
-   * and appends the default Anki tag if one is configured.
+   * and appends the default Anki tags if any are configured.
    * @param file The full content of the note.
    * @param deck The name of the target Anki deck.
    * @param vault The name of the Obsidian vault, used to build obsidian:// links.
@@ -100,17 +100,23 @@ export class Parser {
 
     cards.sort((a, b) => a.endOffset - b.endOffset);
 
-    const defaultAnkiTag = this.settings.defaultAnkiTag;
     const frontmatter = file.match(/^---\n[\s\S]*?\n---/);
     if (frontmatter && frontmatter.index === 0) {
       const frontmatterEnd = frontmatter[0].length;
       cards = cards.filter((card) => card.initialOffset >= frontmatterEnd);
     }
 
-    if (defaultAnkiTag) {
-      for (const card of cards) {
-        card.tags.push(defaultAnkiTag);
+    const defaultAnkiTags = this.settings.defaultAnkiTag
+      .split(/\s+/)
+      .filter(Boolean);
+    for (const card of cards) {
+      // Anki tags are case-insensitive, duplicates would cause an update on every sync
+      const uniqueTags = new Map<string, string>();
+      for (const tag of [...card.tags, ...defaultAnkiTags]) {
+        const key = tag.toLowerCase();
+        if (!uniqueTags.has(key)) uniqueTags.set(key, tag);
       }
+      card.tags = [...uniqueTags.values()];
     }
 
     this.attachLegacyIds(file, cards);
