@@ -162,6 +162,21 @@ describe("CardsService - filterByUpdate", () => {
     expect(toUpdate).toEqual([]);
   });
 
+  test("ignores image quote rewrites in real parser HTML", () => {
+    const { cardsService } = setupService();
+    const card = generateInlineCard("See ![](i.png) :: Answer #Tang\n");
+    card.inserted = true;
+    card.id = noteIdInAnki;
+    expect(card.fields["Front"]).toContain('<img src="i.png" alt="">');
+    const note = mirrorCardAsAnkiNote(noteIdInAnki, card);
+    note.fields.Front.value = card.fields["Front"].replace(
+      '<img src="i.png" alt="">',
+      "<img src='i.png' alt=\"\">"
+    );
+    const [, toUpdate] = cardsService.filterByUpdate([note], [card]);
+    expect(toUpdate).toEqual([]);
+  });
+
   test("changed card is scheduled for update with old tags", async () => {
     const { cardsService } = setupService();
     const card = generateInlineCard(inlineCardContent);

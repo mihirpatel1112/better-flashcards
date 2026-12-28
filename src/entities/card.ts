@@ -113,6 +113,6 @@ export abstract class Card {
     return value
       .replace(/&amp;/g, "&")
       .replace(/<br \/>/g, "<br>")
-      .replace(/<img src='([^']*)'>/g, '<img src="$1">');
+      .replace(/(<img\b[^>]*?\bsrc=)'([^']*)'/gi, '$1"$2"');
   }
 }
