@@ -79,10 +79,10 @@ describe("Parser - inline cards (Q :: A)", () => {
     expect(cards).toHaveLength(0);
   });
 
-  test("collects card tags and converts hierarchy separator", () => {
+  test("collects card tags and keeps the Obsidian hierarchy separator", () => {
     const cards = generate("Q :: A #science/physics #important\n");
 
-    expect(cards[0].tags).toEqual(["science::physics", "important"]);
+    expect(cards[0].tags).toEqual(["science/physics", "important"]);
   });
 
   test("merges global tags before card tags", () => {
@@ -422,6 +422,12 @@ describe("Parser - filtering and ordering", () => {
     });
 
     expect(cards[0].tags).toEqual(["tang2024", "Obsidian", "weiser_obsidian"]);
+  });
+
+  test("skips invalid default tags", () => {
+    const cards = generate("Q :: A\n", { defaultAnkiTag: "obsidian 2024" });
+
+    expect(cards[0].tags).toEqual(["obsidian"]);
   });
 });
 

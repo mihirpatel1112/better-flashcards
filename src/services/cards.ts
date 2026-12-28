@@ -10,7 +10,7 @@ import {
 import { Parser } from "src/services/parser";
 import { ISettings } from "src/conf/settings";
 import { Card, AnkiNoteInfo } from "src/entities/card";
-import { arrayBufferToBase64 } from "src/utils";
+import { arrayBufferToBase64, prepareObsidianTag } from "src/utils";
 import { Regex } from "src/conf/regex";
 import { noticeTimeout } from "src/conf/constants";
 import { Inlinecard } from "src/entities/inlinecard";
@@ -26,6 +26,7 @@ export class CardsService {
   private totalOffset: number;
   private file: string;
   private notifications: string[];
+  private rejectedGlobalTags: string[] = [];
 
   constructor(app: App, settings: ISettings) {
     this.app = app;
@@ -102,6 +103,7 @@ export class CardsService {
         filePath,
         globalTags
       );
+      this.reportRejectedTags();
       const lookupIds = [
         ...new Set(
           cards
@@ -452,22 +454,39 @@ export class CardsService {
     const property = this.settings.ankiTagsProperty;
     // An empty property name disables frontmatter tags
     const rawTags = property && parseFrontMatterEntry(frontmatter, property);
+    this.rejectedGlobalTags = [];
 
     if (!rawTags) {
       return [];
     }
 
-    const tags: unknown[] = Array.isArray(rawTags)
-      ? rawTags
-      : String(rawTags).match(this.regex.globalTagsSplitter) ?? [];
+    // Keep a scalar value as one tag. Obsidian shows "demo, car" as invalid,
+    // so the plugin must not split it into two Anki tags.
+    const tags: unknown[] = Array.isArray(rawTags) ? rawTags : [rawTags];
 
-    return tags
-      .map((tag) => String(tag))
-      .map((tag) => tag.replace(/^#/, ""))
-      .map((tag) => tag.replace(/\//g, "::"))
-      .map((tag) => tag.replace(/^\[\[(.*)\]\]$/, "$1"))
-      .map((tag) => tag.trim())
-      .map((tag) => tag.replace(/ /g, "-"))
-      .filter((tag) => tag.length > 0);
+    const accepted: string[] = [];
+    for (const rawTag of tags) {
+      const prepared = prepareObsidianTag(String(rawTag));
+      if (prepared.rejected && !this.rejectedGlobalTags.includes(prepared.rejected)) {
+        this.rejectedGlobalTags.push(prepared.rejected);
+      }
+      if (prepared.accepted) {
+        accepted.push(prepared.accepted);
+      }
+    }
+    return accepted;
+  }
+
+  private reportRejectedTags() {
+    const rejected = [
+      ...this.rejectedGlobalTags,
+      ...this.parser.rejectedTags,
+    ].filter((tag, index, all) => all.indexOf(tag) === index);
+    if (rejected.length) {
+      new Notice(
+        `Rejected invalid tags: ${rejected.join(", ")}`,
+        noticeTimeout
+      );
+    }
   }
 }

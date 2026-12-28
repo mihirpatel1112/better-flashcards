@@ -6,12 +6,13 @@ import { Flashcard } from "../entities/flashcard";
 import { Inlinecard } from "src/entities/inlinecard";
 import { Spacedcard } from "src/entities/spacedcard";
 import { Clozecard } from "src/entities/clozecard";
-import { escapeMarkdown, escapeRegExp } from "src/utils";
+import { escapeMarkdown, escapeRegExp, prepareObsidianTag } from "src/utils";
 import { Card } from "src/entities/card";
 
 export class Parser {
   private regex: Regex;
   private settings: ISettings;
+  rejectedTags: string[] = [];
   private htmlConverter: {
     makeHtml(markdown: string): string;
     makeMarkdown(html: string): string;
@@ -59,6 +60,7 @@ export class Parser {
     note: string,
     globalTags: string[] = []
   ): Flashcard[] {
+    this.rejectedTags = [];
     const contextAware = this.settings.contextAwareMode;
     let cards: Flashcard[] = [];
     let headings: RegExpMatchArray[] = [];
@@ -106,9 +108,16 @@ export class Parser {
       cards = cards.filter((card) => card.initialOffset >= frontmatterEnd);
     }
 
-    const defaultAnkiTags = this.settings.defaultAnkiTag
-      .split(/\s+/)
-      .filter(Boolean);
+    const defaultAnkiTags: string[] = [];
+    for (const rawTag of this.settings.defaultAnkiTag.split(/\s+/).filter(Boolean)) {
+      const prepared = prepareObsidianTag(rawTag);
+      if (prepared.rejected && !this.rejectedTags.includes(prepared.rejected)) {
+        this.rejectedTags.push(prepared.rejected);
+      }
+      if (prepared.accepted) {
+        defaultAnkiTags.push(prepared.accepted);
+      }
+    }
     for (const card of cards) {
       // Anki tags are case-insensitive, duplicates would cause an update on every sync
       const uniqueTags = new Map<string, string>();
@@ -647,8 +656,8 @@ export class Parser {
 
   /**
    * Parses the tag portion of a card match into a tag list:
-   * splits on "#", trims each tag and converts the Obsidian hierarchy
-   * separator "/" into the Anki separator "::". Global tags come first.
+   * splits on "#", trims each tag and keeps the Obsidian text unchanged.
+   * Global tags come first. Tags that Anki would reject are skipped.
    * @param str The matched tag string, e.g. " #tag1 #parent/tag2".
    * @param globalTags Tags that are added to every card.
    */
@@ -657,11 +666,12 @@ export class Parser {
 
     if (str) {
       for (const tag of str.split("#")) {
-        let newTag = tag.trim();
-        if (newTag) {
-          // Replace obsidian hierarchy tags delimeter \ with anki delimeter ::
-          newTag = newTag.replace(this.regex.tagHierarchy, "::");
-          tags.push(newTag);
+        const prepared = prepareObsidianTag(tag);
+        if (prepared.rejected && !this.rejectedTags.includes(prepared.rejected)) {
+          this.rejectedTags.push(prepared.rejected);
+        }
+        if (prepared.accepted) {
+          tags.push(prepared.accepted);
         }
       }
     }

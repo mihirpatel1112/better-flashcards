@@ -79,27 +79,31 @@ describe("CardsService - parseGlobalTags", () => {
   const frontmatter = {
     tags: ["Knowledge", "parent/child", "[[My Note]]", 2024],
     "anki-tags": "tang2024, weiser",
+    "single-tag": "demo",
   };
 
   test("parses a list", () => {
     const { cardsService } = setupService();
     expect(cardsService.parseGlobalTags(frontmatter)).toEqual([
       "Knowledge",
-      "parent::child",
-      "My-Note",
-      "2024",
+      "parent/child",
     ]);
   });
 
-  test("parses a scalar from the configured property", () => {
+  test("rejects a scalar tag that Obsidian marks invalid", () => {
     const { cardsService } = setupService(
       {},
       { ankiTagsProperty: "anki-tags" }
     );
-    expect(cardsService.parseGlobalTags(frontmatter)).toEqual([
-      "tang2024",
-      "weiser",
-    ]);
+    expect(cardsService.parseGlobalTags(frontmatter)).toEqual([]);
+  });
+
+  test("keeps a single valid scalar tag unchanged", () => {
+    const { cardsService } = setupService(
+      {},
+      { ankiTagsProperty: "single-tag" }
+    );
+    expect(cardsService.parseGlobalTags(frontmatter)).toEqual(["demo"]);
   });
 
   test("returns no tags when the property is empty or missing", () => {
