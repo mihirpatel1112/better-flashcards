@@ -84,6 +84,7 @@ export default class ObsidianFlashcard extends Plugin {
       inlineSeparator: "::",
       inlineSeparatorReverse: ":::",
       defaultAnkiTag: "obsidian",
+      ankiTagsProperty: "tags",
       ankiConnectPermission: false,
       ignoredDirectories: "",
     };

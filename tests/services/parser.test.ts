@@ -79,10 +79,10 @@ describe("Parser - inline cards (Q :: A)", () => {
     expect(cards).toHaveLength(0);
   });
 
-  test("collects card tags and converts hierarchy separator", () => {
+  test("collects card tags and keeps the Obsidian hierarchy separator", () => {
     const cards = generate("Q :: A #science/physics #important\n");
 
-    expect(cards[0].tags).toEqual(["science::physics", "important"]);
+    expect(cards[0].tags).toEqual(["science/physics", "important"]);
   });
 
   test("merges global tags before card tags", () => {
@@ -396,6 +396,38 @@ describe("Parser - filtering and ordering", () => {
     const cards = generate("Q :: A\n", { defaultAnkiTag: defaultTag });
 
     expect(cards[0].tags).toContain(defaultTag);
+  });
+
+  test.each(["Q :: A", "A ==cloze=="])(
+    "finds the id after a tag with trailing spaces: %s",
+    (line) => {
+      const [card] = generate(`${line} #tag2024  \n^1234567890123\n`);
+
+      expect(card.tags).toEqual(["tag2024"]);
+      expect(card.id).toBe(1234567890123);
+    }
+  );
+
+  test("keeps # inside the answer", () => {
+    const [card] = generate("Q :: [[Note#Heading]] is #1\n^1234567890123\n");
+
+    expect(card.tags).toEqual([]);
+    expect(card.fields["Back"]).toContain("Note#Heading</a> is #1");
+    expect(card.id).toBe(1234567890123);
+  });
+
+  test("splits default tags and drops case-insensitive duplicates", () => {
+    const cards = generate("Q :: A #tang2024 #Obsidian\n", {
+      defaultAnkiTag: "obsidian weiser_obsidian",
+    });
+
+    expect(cards[0].tags).toEqual(["tang2024", "Obsidian", "weiser_obsidian"]);
+  });
+
+  test("skips invalid default tags", () => {
+    const cards = generate("Q :: A\n", { defaultAnkiTag: "obsidian 2024" });
+
+    expect(cards[0].tags).toEqual(["obsidian"]);
   });
 });
 

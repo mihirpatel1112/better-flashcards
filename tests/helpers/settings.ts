@@ -13,6 +13,7 @@ export function createSettings(overrides: Partial<ISettings> = {}): ISettings {
     inlineSeparator: "::",
     inlineSeparatorReverse: ":::",
     defaultAnkiTag: "",
+    ankiTagsProperty: "tags",
     ankiConnectPermission: false,
     ignoredDirectories: "",
     ...overrides,

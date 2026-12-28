@@ -10,7 +10,7 @@ import {
 import { Parser } from "src/services/parser";
 import { ISettings } from "src/conf/settings";
 import { Card, AnkiNoteInfo } from "src/entities/card";
-import { arrayBufferToBase64 } from "src/utils";
+import { arrayBufferToBase64, prepareObsidianTag } from "src/utils";
 import { Regex } from "src/conf/regex";
 import { noticeTimeout } from "src/conf/constants";
 import { Inlinecard } from "src/entities/inlinecard";
@@ -26,6 +26,7 @@ export class CardsService {
   private totalOffset: number;
   private file: string;
   private notifications: string[];
+  private rejectedGlobalTags: string[] = [];
 
   constructor(app: App, settings: ISettings) {
     this.app = app;
@@ -92,7 +93,7 @@ export class CardsService {
       if (!this.file.endsWith("\n")) {
         this.file += "\n";
       }
-      globalTags = this.parseGlobalTags(this.file);
+      globalTags = this.parseGlobalTags(frontmatter);
       const legacyLabels = this.parser.parseLegacyFlashcards(this.file);
       const ankiBlocks = this.parser.getAnkiIDsBlocks(this.file);
       const cards: Card[] = this.parser.generateFlashcards(
@@ -102,6 +103,7 @@ export class CardsService {
         filePath,
         globalTags
       );
+      this.reportRejectedTags();
       const lookupIds = [
         ...new Set(
           cards
@@ -456,24 +458,43 @@ export class CardsService {
     return ids;
   }
 
-  public parseGlobalTags(file: string): string[] {
-    const tags = file.match(/(?:cards-)?tags: ?(.*)/im);
-    const globalTags: string[] = tags
-      ? tags[1].match(this.regex.globalTagsSplitter)
-      : [];
+  public parseGlobalTags(frontmatter: FrontMatterCache): string[] {
+    const property = this.settings.ankiTagsProperty;
+    // An empty property name disables frontmatter tags
+    const rawTags = property && parseFrontMatterEntry(frontmatter, property);
+    this.rejectedGlobalTags = [];
 
-    if (globalTags) {
-      for (let i = 0; i < globalTags.length; i++) {
-        globalTags[i] = globalTags[i].replace("#", "");
-        globalTags[i] = globalTags[i].replace(/\//g, "::");
-        globalTags[i] = globalTags[i].replace(/\[\[(.*)\]\]/, "$1");
-        globalTags[i] = globalTags[i].trim();
-        globalTags[i] = globalTags[i].replace(/ /g, "-");
-      }
-
-      return globalTags;
+    if (!rawTags) {
+      return [];
     }
 
-    return [];
+    // Keep a scalar value as one tag. Obsidian shows "demo, car" as invalid,
+    // so the plugin must not split it into two Anki tags.
+    const tags: unknown[] = Array.isArray(rawTags) ? rawTags : [rawTags];
+
+    const accepted: string[] = [];
+    for (const rawTag of tags) {
+      const prepared = prepareObsidianTag(String(rawTag));
+      if (prepared.rejected && !this.rejectedGlobalTags.includes(prepared.rejected)) {
+        this.rejectedGlobalTags.push(prepared.rejected);
+      }
+      if (prepared.accepted) {
+        accepted.push(prepared.accepted);
+      }
+    }
+    return accepted;
+  }
+
+  private reportRejectedTags() {
+    const rejected = [
+      ...this.rejectedGlobalTags,
+      ...this.parser.rejectedTags,
+    ].filter((tag, index, all) => all.indexOf(tag) === index);
+    if (rejected.length) {
+      new Notice(
+        `Rejected invalid tags: ${rejected.join(", ")}`,
+        noticeTimeout
+      );
+    }
   }
 }

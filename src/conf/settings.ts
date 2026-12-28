@@ -10,6 +10,7 @@ export interface ISettings {
   inlineSeparator: string;
   inlineSeparatorReverse: string;
   defaultAnkiTag: string;
+  ankiTagsProperty: string;
   ankiConnectPermission: boolean;
   ignoredDirectories: string;
 }

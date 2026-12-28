@@ -112,16 +112,31 @@ export class SettingsTab extends PluginSettingTab {
         },
       },
       {
-        name: "Default Anki tag",
-        desc: "This tag will be added to each generated card on Anki",
+        name: "Default Anki tags",
+        desc: "Space-separated tags added to each generated card on Anki",
         render: (setting) => {
           setting.addText((text) => {
             text
               .setValue(plugin.settings.defaultAnkiTag)
-              .setPlaceholder("Anki tag")
+              .setPlaceholder("Anki tags")
               .onChange((value) => {
                 if (!value) new Notice("No default tags will be added");
                 plugin.settings.defaultAnkiTag = value.toLowerCase();
+                void plugin.saveData(plugin.settings);
+              });
+          });
+        },
+      },
+      {
+        name: "Frontmatter property for Anki tags",
+        desc: "Tags in this property are added to every card in the note. Leave empty to not use frontmatter tags.",
+        render: (setting) => {
+          setting.addText((text) => {
+            text
+              .setValue(plugin.settings.ankiTagsProperty)
+              .setPlaceholder("Disabled")
+              .onChange((value) => {
+                plugin.settings.ankiTagsProperty = value.trim();
                 void plugin.saveData(plugin.settings);
               });
           });
@@ -361,18 +376,33 @@ export class SettingsTab extends PluginSettingTab {
       });
 
       new Setting(containerEl)
-        .setName("Default Anki tag")
-        .setDesc("This tag will be added to each generated card on Anki")
+        .setName("Default Anki tags")
+        .setDesc("Space-separated tags added to each generated card on Anki")
         .addText((text) => {
           text
             .setValue(plugin.settings.defaultAnkiTag)
-            .setPlaceholder("Anki tag")
+            .setPlaceholder("Anki tags")
             .onChange((value) => {
               if (!value) new Notice("No default tags will be added");
               plugin.settings.defaultAnkiTag = value.toLowerCase();
               void plugin.saveData(plugin.settings);
             });
         });
+
+    new Setting(containerEl)
+      .setName("Frontmatter property for Anki tags")
+      .setDesc(
+        "Tags in this property are added to every card in the note. Leave empty to not use frontmatter tags."
+      )
+      .addText((text) => {
+        text
+          .setValue(plugin.settings.ankiTagsProperty)
+          .setPlaceholder("Disabled")
+          .onChange((value) => {
+            plugin.settings.ankiTagsProperty = value.trim();
+            void plugin.saveData(plugin.settings);
+          });
+      });
 
     new Setting(containerEl).setName("Cards Identification").setHeading();
 

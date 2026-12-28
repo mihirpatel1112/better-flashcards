@@ -49,6 +49,22 @@ export function escapeMarkdown(string: string, skips: string[] = []) {
 }
 
 
-  export function escapeRegExp(str: string) {
+    export function escapeRegExp(str: string) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // $& means the whole matched string
   }
+
+export function prepareObsidianTag(raw: string): {
+  accepted: string | null;
+  rejected: string | null;
+} {
+  const tag = String(raw).replace(/^#/, "").trim();
+  if (!tag) {
+    return { accepted: null, rejected: null };
+  }
+  // Keep only tags that Obsidian accepts: letters, numbers, _, -, and /.
+  // A tag cannot be only numbers. Anki also rejects tags that contain spaces.
+  if (!/^(?=.*[^\p{N}])[\p{L}\p{N}_/-]+$/u.test(tag)) {
+    return { accepted: null, rejected: tag };
+  }
+  return { accepted: tag, rejected: null };
+}
