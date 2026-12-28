@@ -315,10 +315,18 @@ export class CardsService {
   private async updateCardsOnAnki(cards: Card[]): Promise<number> {
     if (cards.length) {
       try {
-        await this.anki.updateCards(cards);
+        const results = await this.anki.updateCards(cards);
+        const errors = (results ?? [])
+          .map((result) => result?.error)
+          .filter(Boolean);
         this.notifications.push(
-          `Updated successfully ${cards.length}/${cards.length} cards.`
+          `Updated successfully ${cards.length - errors.length}/${cards.length} cards.`
         );
+        if (errors.length) {
+          this.notifications.push(
+            `Error: Could not update ${errors.length} cards on Anki (${errors.join(", ")})`
+          );
+        }
       } catch (err) {
         console.error(err);
         this.notifications.push("Error: Could not update cards on Anki");
